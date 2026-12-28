@@ -31,7 +31,21 @@ def load_data(directory: Path = DATA):
         missing = set(columns) - set(frame.columns)
         if missing:
             raise ValueError(f'{name}.csv missing columns: {sorted(missing)}')
+    # Treat malformed external identifiers/ratings as missing rather than silently
+    # truncating fractional IDs to integers when the model builds its index.
+    for frame, columns in [(movies, ['movieId']), (ratings, ['userId', 'movieId']), (tags, ['movieId'])]:
+        for col in columns:
+            parsed = pd.to_numeric(frame[col], errors='coerce')
+            frame[col] = parsed.where(np.isfinite(parsed) & (parsed == np.floor(parsed)) & (parsed > 0) & (parsed < 2**53))
+        frame.dropna(subset=columns, inplace=True)
+        for col in columns:
+            frame[col] = frame[col].astype('int64')
+    for col in ['rating', 'timestamp']:
+        parsed = pd.to_numeric(ratings[col], errors='coerce')
+        ratings[col] = parsed.where(np.isfinite(parsed))
     movies = movies.dropna(subset=['movieId','title']).drop_duplicates('movieId').copy()
+    movies['title'] = movies['title'].astype(str).str.strip()
+    movies = movies[movies['title'] != '']
     movies['genres'] = movies['genres'].fillna('(no genres listed)')
     movies = movies.sort_values('movieId').reset_index(drop=True)
     ratings = ratings.dropna(subset=['userId','movieId','rating','timestamp'])
@@ -39,7 +53,7 @@ def load_data(directory: Path = DATA):
     ratings = ratings.sort_values('timestamp').drop_duplicates(['userId','movieId'], keep='last').reset_index(drop=True)
     if movies.empty or ratings.empty:
         raise ValueError('Movie and rating datasets must both contain valid records.')
-    tags = tags.dropna(subset=['tag']).copy()
+    tags = tags[tags['movieId'].isin(movies.movieId)].dropna(subset=['tag']).copy()
     tags['tag'] = tags['tag'].astype(str)
     return movies, ratings, tags
 
@@ -128,7 +142,15 @@ class Recommender:
         genre_text=self.movies.genres.str.replace('|',' ',regex=False).replace('(no genres listed)','')
         tag_text=tags.groupby('movieId')['tag'].agg(' '.join)
         features=genre_text.str.cat(self.movies.movieId.map(tag_text).fillna(''),sep=' ')
-        self.content=TfidfVectorizer(stop_words='english', max_features=5000,ngram_range=(1,2)).fit_transform(features)
+        vectorizer = TfidfVectorizer(stop_words='english', max_features=5000, ngram_range=(1,2))
+        try:
+            self.content = vectorizer.fit_transform(features)
+        except ValueError as exc:
+            # A catalog without meaningful tags/genres still supports collaborative
+            # ranking. Do not invent similarity scores for missing content.
+            if 'empty vocabulary' not in str(exc):
+                raise
+            self.content = csr_matrix((len(self.movies), 1), dtype=float)
         self.cf=CollaborativeModel.fit(ratings,self.movie_ids)
         self.rated=ratings.groupby('userId')['movieId'].agg(set).to_dict()
 

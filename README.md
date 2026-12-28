@@ -49,3 +49,13 @@ Checks cover all modes, seed and seen-item exclusion, genres, cold start, invali
 ## Acknowledgments
 
 Original source: [hamedxx420-rgb/Movie-s-](https://github.com/hamedxx420-rgb/Movie-s-). This is a revised edition of the original project; no claim of independent authorship or deployed production use. Data: GroupLens/MovieLens, only acquired separately under its own terms. Dependencies: Streamlit, NumPy, pandas, SciPy, scikit-learn, Matplotlib under their respective licenses. Source and synthetic fixture only.
+
+### Input robustness
+The CSV loader rejects malformed/non-integral identifiers and nonfinite ratings/timestamps before building the model. Empty content metadata yields zero content similarity, while collaborative ranking remains available. Tests cover both cases.
+
+### Current demo captures
+Actual local Chromium renderings, 2026-12-28, using only fictional/synthetic data. All non-loopback requests were blocked during testing.
+
+![Desktop demonstration](docs/current-demo-desktop.jpg)
+
+[Mobile demonstration](docs/current-demo-mobile.jpg)
