@@ -4,6 +4,14 @@
 
 CinemaScope combines film-content similarity and collaborative rating estimates with configurable weights, genre filters, unseen-movie exclusion, cold-viewer fallback, explanatory ranking signals, export, and a reproducible validation tab. This revision retains the original hybrid concept while replacing its dense all-pairs matrix and Surprise dependency with sparse per-seed TF–IDF cosine similarity and regularized biases plus sparse SVD (scikit-learn).
 
+## Interface preview
+
+![Actual CinemaScope browser interface](docs/actual-interface.jpg)
+
+*Historical capture using locally supplied MovieLens data; the public demo starts with fictional movies and ratings.*
+
+[Explore the full portfolio](https://ahmed-khater-datafolio.workspace-934913.chatgpt.site/#projects).
+
 ## Quick-start demo
 
 Python 3.12 tested. From the repository folder:
