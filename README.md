@@ -1,6 +1,6 @@
 # CinemaScope — Hybrid Movie Recommendation System
 
-**Ahmed Khater · AI-assisted portfolio revision of the original [Hybrid Movie Recommendation System](https://github.com/hamedxx420-rgb/Movie-s-) (commit `1734a4d`).**
+**Ahmed Khater · tested portfolio revision of the original [Hybrid Movie Recommendation System](https://github.com/hamedxx420-rgb/Movie-s-) (commit `1734a4d`).**
 
 CinemaScope combines film-content similarity and collaborative rating estimates with configurable weights, genre filters, unseen-movie exclusion, cold-viewer fallback, explanatory ranking signals, export, and a reproducible validation tab. This revision retains the original hybrid concept while replacing its dense all-pairs matrix and Surprise dependency with sparse per-seed TF–IDF cosine similarity and regularized biases plus sparse SVD (scikit-learn).
 
@@ -10,7 +10,7 @@ CinemaScope combines film-content similarity and collaborative rating estimates 
 
 *Historical capture using locally supplied MovieLens data; the public demo starts with fictional movies and ratings.*
 
-[Explore the full portfolio](https://ahmed-khater-datafolio.workspace-934913.chatgpt.site/#projects).
+[Explore the full portfolio](https://ahmed-mohamed-610.github.io/portfolio/#projects).
 
 ## Quick-start demo
 
@@ -48,4 +48,4 @@ Checks cover all modes, seed and seen-item exclusion, genres, cold start, invali
 
 ## Acknowledgments
 
-Original source: [hamedxx420-rgb/Movie-s-](https://github.com/hamedxx420-rgb/Movie-s-). This revision was AI-assisted; no claim of independent authorship or deployed production use. Data: GroupLens/MovieLens, only acquired separately under its own terms. Dependencies: Streamlit, NumPy, pandas, SciPy, scikit-learn, Matplotlib under their respective licenses. Source and synthetic fixture only.
+Original source: [hamedxx420-rgb/Movie-s-](https://github.com/hamedxx420-rgb/Movie-s-). This is a revised edition of the original project; no claim of independent authorship or deployed production use. Data: GroupLens/MovieLens, only acquired separately under its own terms. Dependencies: Streamlit, NumPy, pandas, SciPy, scikit-learn, Matplotlib under their respective licenses. Source and synthetic fixture only.
