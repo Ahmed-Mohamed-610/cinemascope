@@ -1,0 +1,43 @@
+# CinemaScope — Hybrid Movie Recommendation System
+
+**Ahmed Khater · AI-assisted portfolio revision of the original [Hybrid Movie Recommendation System](https://github.com/hamedxx420-rgb/Movie-s-) (commit `1734a4d`).**
+
+CinemaScope combines film-content similarity and collaborative rating estimates with configurable weights, genre filters, unseen-movie exclusion, cold-viewer fallback, explanatory ranking signals, export, and a reproducible validation tab. This revision retains the original hybrid concept while replacing its dense all-pairs matrix and Surprise dependency with sparse per-seed TF–IDF cosine similarity and regularized biases plus sparse SVD (scikit-learn).
+
+## Quick-start demo
+
+Python 3.12 tested. From the repository folder:
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Use `START_HERE.bat` on Windows. The bundled `demo_data/` CSVs are **synthetic**: 48 fictional films, 288 made-up ratings and 12 fictional viewers. They need no network data download and are not used for the historical real-data evidence below. The app clearly labels synthetic mode; regenerate the fixture with `python generate_demo.py`.
+
+## Run with real MovieLens data
+
+Download **MovieLens Latest Small** from the official [GroupLens MovieLens datasets page](https://grouplens.org/datasets/movielens/latest/), review and follow its included license/README, then extract `movies.csv`, `ratings.csv` and `tags.csv` into a local `data/` directory (or set `CINEMASCOPE_DATA_DIR` to your extracted folder). Raw MovieLens data is intentionally **not redistributed** here. GroupLens maintains the external dataset and its terms apply; no permission to use that data commercially or redistribute it is granted by this repository. No external movie API is used.
+
+```sh
+python -m streamlit run app.py
+python evaluate.py
+```
+
+Visitors can immediately run the app in synthetic mode; on authorized local data the same engine uses that catalog. No public service deployment or live user history is implied.
+
+## Tests and evaluation
+
+```sh
+python -m unittest discover -s tests -v
+python evaluate.py
+python export_evidence.py
+```
+
+Checks cover all modes, seed and seen-item exclusion, genres, cold start, invalid inputs, temporal holdout isolation, metric validity, and real Streamlit AppTest interactions. The evaluation reserves each viewer's latest ~20% of ratings, fits only training ratings, and compares rating RMSE/MAE for a global mean, regularized user/movie biases, and a bias + sparse SVD estimator. Lower is better; rating error is not top-N recommendation accuracy, ranking precision, satisfaction, or a global future-time simulation. No holdout retuning.
+
+`validation.json` records an aggregate historical run on the original locally supplied movie dataset: 9,742 films, 100,836 ratings, 610 viewers, 20,417 held-out ratings; revised-model RMSE 0.9013 and MAE 0.6971 versus global mean 1.0684 / 0.8367. It is not proof of superiority to original Surprise SVD (not reproduced as a baseline). Synthetic demo results differ and are labeled accordingly. The app and its evaluation diagram use computed results, not mock screenshots.
+
+## Acknowledgments
+
+Original source: [hamedxx420-rgb/Movie-s-](https://github.com/hamedxx420-rgb/Movie-s-). This revision was AI-assisted; no claim of independent authorship or deployed production use. Data: GroupLens/MovieLens, only acquired separately under its own terms. Dependencies: Streamlit, NumPy, pandas, SciPy, scikit-learn, Matplotlib under their respective licenses. Source and synthetic fixture only.

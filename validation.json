@@ -1,0 +1,23 @@
+{
+  "models": [
+    {
+      "Model": "Global mean",
+      "RMSE": 1.0684181070059495,
+      "MAE": 0.8366902737128326
+    },
+    {
+      "Model": "Regularized biases",
+      "RMSE": 0.9076262913351268,
+      "MAE": 0.7026278595559413
+    },
+    {
+      "Model": "Bias + sparse SVD",
+      "RMSE": 0.9012926944062477,
+      "MAE": 0.6970634767568977
+    }
+  ],
+  "train_count": 80419,
+  "test_count": 20417,
+  "cold_items": 1702,
+  "users": 610
+}

@@ -1,0 +1,15 @@
+/data/
+/movies.csv
+/ratings.csv
+/tags.csv
+/links.csv
+/.env
+/.env.*
+/.streamlit/secrets.toml
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+CinemaScope_Validation.png
+*.log
