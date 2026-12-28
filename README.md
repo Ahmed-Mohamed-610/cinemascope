@@ -1,5 +1,7 @@
 # CinemaScope — Hybrid Movie Recommendation System
 
+[![Automated verification](https://github.com/Ahmed-Mohamed-610/cinemascope/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ahmed-Mohamed-610/cinemascope/actions/workflows/ci.yml)
+
 **Ahmed Khater · tested portfolio revision of the original [Hybrid Movie Recommendation System](https://github.com/hamedxx420-rgb/Movie-s-) (commit `1734a4d`).**
 
 CinemaScope combines film-content similarity and collaborative rating estimates with configurable weights, genre filters, unseen-movie exclusion, cold-viewer fallback, explanatory ranking signals, export, and a reproducible validation tab. This revision retains the original hybrid concept while replacing its dense all-pairs matrix and Surprise dependency with sparse per-seed TF–IDF cosine similarity and regularized biases plus sparse SVD (scikit-learn).
