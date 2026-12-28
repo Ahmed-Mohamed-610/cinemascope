@@ -46,7 +46,7 @@ def load_data(directory: Path = DATA):
     movies = movies.dropna(subset=['movieId','title']).drop_duplicates('movieId').copy()
     movies['title'] = movies['title'].astype(str).str.strip()
     movies = movies[movies['title'] != '']
-    movies['genres'] = movies['genres'].fillna('(no genres listed)')
+    movies['genres'] = movies['genres'].fillna('(no genres listed)').astype(str).str.strip().replace('', '(no genres listed)')
     movies = movies.sort_values('movieId').reset_index(drop=True)
     ratings = ratings.dropna(subset=['userId','movieId','rating','timestamp'])
     ratings = ratings[ratings['movieId'].isin(movies.movieId) & ratings.rating.between(RATING_MIN,RATING_MAX)]
@@ -104,7 +104,8 @@ class CollaborativeModel:
             mb = np.bincount(m,weights=resid-ub[u],minlength=len(movie_ids))/(mc+reg)
         z = csr_matrix((resid-ub[u]-mb[m],(u,m)),shape=(len(user_ids),len(movie_ids)))
         k = min(factors,len(user_ids)-1,len(movie_ids)-1)
-        if k >= 1:
+        z.eliminate_zeros()
+        if k >= 1 and z.nnz:
             svd = TruncatedSVD(n_components=k,n_iter=7,random_state=42)
             uf = svd.fit_transform(z); mf = svd.components_
         else:
@@ -157,7 +158,10 @@ class Recommender:
     def recommend(self, seed_id:int, user_id:int|None, mode='Hybrid', alpha=.5, n=10, genre=None, unseen=True):
         if seed_id not in self.id_index: raise ValueError('Unknown seed movie ID.')
         if mode not in {'Hybrid','Content-based','Collaborative'}: raise ValueError('Unknown recommendation mode.')
-        if not 0<=alpha<=1 or not 1<=n<=100: raise ValueError('Invalid weight or recommendation count.')
+        if not isinstance(n, (int, np.integer)) or isinstance(n, bool) or not 1 <= n <= 100:
+            raise ValueError('Recommendation count must be an integer from 1 to 100.')
+        if not isinstance(alpha, (int, float, np.number)) or not np.isfinite(alpha) or not 0 <= alpha <= 1:
+            raise ValueError('Content weight must be finite and in [0, 1].')
         i=self.id_index[seed_id]
         # One sparse vector × sparse catalog, not a 9,742 × 9,742 dense matrix.
         content=(self.content @ self.content[i].T).toarray().ravel()
@@ -192,3 +196,66 @@ def evaluate(ratings,movie_ids):
         rows.append({'Model':name,'RMSE':float(np.sqrt(np.mean(e*e))),'MAE':float(np.mean(np.abs(e)))})
     unknown = int((~test.movieId.isin(train.movieId)).sum())
     return {'models':rows,'train_count':len(train),'test_count':len(test),'cold_items':unknown,'users':int(test.userId.nunique())}
+
+
+def evaluate_ranking(ratings, movie_ids, k=10, relevance_threshold=4.0):
+    """Offline warm-catalog top-K retrieval using held-out observed positives.
+
+    This deliberately evaluates collaborative retrieval, not seeded hybrid ranking:
+    no seed is chosen from test data, and unknown items are unjudged, not
+    verified negatives. Only test positives rated >= threshold are relevant.
+    """
+    if not isinstance(k, (int, np.integer)) or isinstance(k, bool) or not 1 <= k <= 100:
+        raise ValueError('k must be an integer between 1 and 100')
+    if not RATING_MIN <= relevance_threshold <= RATING_MAX:
+        raise ValueError('invalid relevance threshold')
+    train, test = temporal_holdout(ratings)
+    if test.empty:
+        raise ValueError('No holdout ratings are available for validation.')
+    model = CollaborativeModel.fit(train, movie_ids)
+    rated = train.groupby('userId')['movieId'].agg(set).to_dict()
+    warm_ids = set(model.movie_ids[model.counts > 0])
+    positives = test[test.rating >= relevance_threshold]
+    positives_by_user = positives.groupby('userId')['movieId'].agg(set).to_dict()
+    score_lists = {'Regularized biases': [], 'Bias + sparse SVD': []}
+    relevant_total = 0
+    users_with_no_eligible_positive = 0
+    cold_positives = 0
+    for uid in test.userId.unique():
+        known_positive = positives_by_user.get(uid, set())
+        cold_positives += len(known_positive - warm_ids)
+        relevant = (known_positive & warm_ids) - rated.get(uid, set())
+        if not relevant:
+            users_with_no_eligible_positive += 1
+            continue
+        relevant_total += len(relevant)
+        eligible = np.flatnonzero((model.counts > 0) & ~np.isin(model.movie_ids, list(rated.get(uid, set()))))
+        for name, latent in [('Regularized biases', False), ('Bias + sparse SVD', True)]:
+            scores = model.all_predictions(uid, latent=latent)
+            order = np.lexsort((model.movie_ids[eligible], -model.counts[eligible], -scores[eligible]))
+            ranked = model.movie_ids[eligible[order[:k]]]
+            hits = np.array([mid in relevant for mid in ranked], dtype=float)
+            dcg = float(np.sum(hits / np.log2(np.arange(2, len(hits)+2))))
+            idcg = float(np.sum(1 / np.log2(np.arange(2, min(k, len(relevant))+2))))
+            score_lists[name].append((float(hits.sum()) / len(relevant), dcg / idcg, float(bool(hits.any()))))
+    models = []
+    for name, scores in score_lists.items():
+        averages = np.mean(scores, axis=0) if scores else [None]*3
+        models.append({'Model': name, 'Recall@K': None if not scores else float(averages[0]),
+                       'NDCG@K': None if not scores else float(averages[1]),
+                       'Hit rate@K': None if not scores else float(averages[2])})
+    return {'k': k, 'relevance_threshold': relevance_threshold, 'warm_catalog': len(warm_ids),
+            'evaluated_users': len(score_lists['Regularized biases']),
+            'users_without_eligible_positive': users_with_no_eligible_positive,
+            'eligible_positives': relevant_total, 'excluded_cold_positives': cold_positives,
+            'models': models}
+
+
+def recommendation_csv(frame):
+    """Make spreadsheet export defensive against formula injection in CSV metadata."""
+    safe = frame.copy()
+    for field in ('title', 'genres', 'shared_genres'):
+        if field in safe:
+            safe[field] = safe[field].map(lambda value: "'" + value if isinstance(value, str) and
+                                             value.lstrip().startswith(('=', '+', '-', '@')) else value)
+    return safe.to_csv(index=False).encode('utf-8')
