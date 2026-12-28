@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from recommender import IS_SYNTHETIC, load_data, Recommender, temporal_holdout, evaluate
+from recommender import IS_SYNTHETIC, load_data, Recommender, temporal_holdout, evaluate, evaluate_ranking, recommendation_csv
 
 class RecommenderTests(unittest.TestCase):
     @classmethod
@@ -54,4 +54,37 @@ class RecommenderTests(unittest.TestCase):
         self.assertTrue((recs.similarity==0).all())
     def test_evaluation(self):
         d=evaluate(self.r,self.m.movieId.to_numpy()); self.assertEqual(d['test_count']+d['train_count'],len(self.r));self.assertTrue(all(np.isfinite(x['MAE']) and np.isfinite(x['RMSE']) for x in d['models']))
+
+    def test_ranking_denominators_and_bounds(self):
+        d=evaluate_ranking(self.r,self.m.movieId.to_numpy())
+        a,b=temporal_holdout(self.r)
+        warm=set(a.movieId)
+        positives=b[b.rating>=4]
+        self.assertEqual(d['eligible_positives'],int(positives.movieId.isin(warm).sum()))
+        self.assertEqual(d['excluded_cold_positives'],int((~positives.movieId.isin(warm)).sum()))
+        self.assertEqual(d['evaluated_users']+d['users_without_eligible_positive'],b.userId.nunique())
+        self.assertGreater(d['evaluated_users'],0)
+        for row in d['models']:
+            for metric in ['Recall@K','NDCG@K','Hit rate@K']:
+                self.assertTrue(0<=row[metric]<=1)
+    def test_no_relevant_warm_items_are_not_zero_quality(self):
+        r=pd.DataFrame({'userId':[1,1,2,2],'movieId':[1,3,2,4],'rating':[3.,5.,3.,5.],'timestamp':[1,2,1,2]})
+        d=evaluate_ranking(r,np.array([1,2,3,4]))
+        self.assertEqual(d['evaluated_users'],0)
+        self.assertEqual(d['excluded_cold_positives'],2)
+        self.assertIsNone(d['models'][0]['Recall@K'])
+    def test_invalid_rank_inputs(self):
+        for n in (2.5,True,'10',0):
+            with self.subTest(n=n), self.assertRaises(ValueError):
+                self.eng.recommend(1,None,n=n)
+        for alpha in (float('nan'),float('inf'),'0.5'):
+            with self.subTest(alpha=alpha), self.assertRaises(ValueError):
+                self.eng.recommend(1,None,alpha=alpha)
+    def test_spreadsheet_export_escapes_formula_fields(self):
+        frame=pd.DataFrame({'title':['=1+1','  @x','Safe Film'],'genres':['Drama']*3,'movieId':[1,2,3]})
+        result=pd.read_csv(__import__('io').BytesIO(recommendation_csv(frame)))
+        self.assertEqual(result.title.tolist(),["'=1+1","'  @x",'Safe Film'])
+        self.assertEqual(frame.title.tolist(),['=1+1','  @x','Safe Film'])
+
 if __name__=='__main__': unittest.main()
+

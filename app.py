@@ -2,7 +2,7 @@
 import html
 import pandas as pd
 import streamlit as st
-from recommender import DATA, IS_SYNTHETIC, load_data, Recommender, evaluate
+from recommender import DATA, IS_SYNTHETIC, load_data, Recommender, evaluate, evaluate_ranking, recommendation_csv
 from evidence import render_evidence
 
 st.set_page_config(page_title='CinemaScope | Movie Intelligence',page_icon='🎬',layout='wide')
@@ -23,6 +23,10 @@ def build():
 @st.cache_data(show_spinner='Evaluating the held-out ratings…')
 def evaluation():
     m,r,_=data(); return evaluate(r,m.movieId.to_numpy())
+
+@st.cache_data(show_spinner='Assessing top-10 retrieval…')
+def ranking_evaluation():
+    m,r,_=data(); return evaluate_ranking(r,m.movieId.to_numpy())
 
 try:
     movies, ratings, tags = data()
@@ -84,7 +88,7 @@ with look:
         with st.expander('Compare all signals & export results'):
             out=result[['title','genres','score','similarity','estimated_rating','ratings_count']].rename(columns={'title':'Movie','genres':'Genres','score':'Ranking score','similarity':'Content similarity','estimated_rating':'Estimated rating','ratings_count':'Rating count'})
             st.dataframe(out,hide_index=True,width="stretch",column_config={'Ranking score':st.column_config.NumberColumn(format='%.3f'),'Content similarity':st.column_config.NumberColumn(format='%.3f'),'Estimated rating':st.column_config.NumberColumn(format='%.2f')})
-            st.download_button('Download recommendation CSV',result.to_csv(index=False).encode(),file_name='cinemascope_recommendations.csv',mime='text/csv')
+            st.download_button('Download recommendation CSV',recommendation_csv(result),file_name='cinemascope_recommendations.csv',mime='text/csv')
 with validation:
     st.subheader('Evidence, not an accuracy badge')
     st.write('A separate rating-prediction evaluation reserves each viewer’s latest ~20% of ratings. Training sees only that viewer’s earlier ratings. This is a per-viewer chronological split, not a global future-time simulation. The deployed recommender fits the complete ratings dataset after evaluation. Lower MAE and RMSE are better.')
@@ -98,6 +102,18 @@ with validation:
         figure=render_evidence(ev,synthetic=IS_SYNTHETIC)
         st.image(figure,caption='Evaluation exhibit, generated directly from held-out rating results.')
         st.download_button('Download evaluation exhibit',figure,file_name='CinemaScope_Validation.png',mime='image/png')
+        st.subheader('Offline collaborative top-10 retrieval')
+        ranking=ranking_evaluation()
+        q,w,e=st.columns(3)
+        q.metric('Evaluated viewers',f"{ranking['evaluated_users']:,}")
+        w.metric('Eligible held-out likes',f"{ranking['eligible_positives']:,}")
+        e.metric('Excluded cold likes',f"{ranking['excluded_cold_positives']:,}")
+        st.caption(f"A held-out movie rated at least {ranking['relevance_threshold']:.1f}/5 and present in the training catalog counts as an observed like. Training-seen films are excluded; {ranking['users_without_eligible_positive']:,} held-out viewers had no eligible likes.")
+        if ranking['evaluated_users']:
+            st.dataframe(pd.DataFrame(ranking['models']),hide_index=True,width="stretch",column_config={m:st.column_config.NumberColumn(format='%.4f') for m in ('Recall@K','NDCG@K','Hit rate@K')})
+        else:
+            st.info('No eligible warm-catalog positives to measure retrieval on this split.')
+        st.caption('Unrated movies are unjudged; these metrics are offline retrieval proxies, not recommendation precision or actual viewer satisfaction. Both fixed models are compared without tuning; seeded hybrid rankings are not evaluated here.')
     st.markdown('''**Content model** — TF–IDF over genres and original tags, followed by one sparse cosine comparison against the catalog.  
 **Collaborative model** — Regularized user/movie biases plus a low-rank SVD of observed rating residuals, implemented with scikit-learn.  
 **Hybrid ranking** — Content similarity and rating estimate scaled to [0,1], then combined by a user-chosen weight. Stable movie IDs avoid ambiguous duplicate titles and exclude the seed.  

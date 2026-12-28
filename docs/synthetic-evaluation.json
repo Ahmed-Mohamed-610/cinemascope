@@ -1,0 +1,47 @@
+{
+  "source": "SYNTHETIC DEMO FIXTURE ONLY",
+  "models": [
+    {
+      "Model": "Global mean",
+      "RMSE": 1.4200180336033394,
+      "MAE": 1.2181286549707602
+    },
+    {
+      "Model": "Regularized biases",
+      "RMSE": 1.4213725726770725,
+      "MAE": 1.228508876578831
+    },
+    {
+      "Model": "Bias + sparse SVD",
+      "RMSE": 1.4215607204631433,
+      "MAE": 1.2279523707341247
+    }
+  ],
+  "train_count": 228,
+  "test_count": 60,
+  "cold_items": 0,
+  "users": 12,
+  "ranking": {
+    "k": 10,
+    "relevance_threshold": 4.0,
+    "warm_catalog": 48,
+    "evaluated_users": 12,
+    "users_without_eligible_positive": 0,
+    "eligible_positives": 25,
+    "excluded_cold_positives": 0,
+    "models": [
+      {
+        "Model": "Regularized biases",
+        "Recall@K": 0.2222222222222222,
+        "NDCG@K": 0.17495986880751277,
+        "Hit rate@K": 0.3333333333333333
+      },
+      {
+        "Model": "Bias + sparse SVD",
+        "Recall@K": 0.2638888888888889,
+        "NDCG@K": 0.1532016860032184,
+        "Hit rate@K": 0.5
+      }
+    ]
+  }
+}

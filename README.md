@@ -59,3 +59,9 @@ Actual local Chromium renderings, 2026-12-28, using only fictional/synthetic dat
 ![Desktop demonstration](docs/current-demo-desktop.jpg)
 
 [Mobile demonstration](docs/current-demo-mobile.jpg)
+
+### Offline retrieval evaluation (second pass)
+
+The validation tab and CLI now report fixed collaborative top-10 retrieval for the two rating estimators. Training-seen films are excluded, a warm-catalog held-out rating of at least 4/5 counts as an observed like, and cold positives plus viewers without eligible positives are counted explicitly. Recall@10, NDCG@10 and hit rate@10 are macro-averaged across eligible viewers. Unrated titles are unjudged, not verified negatives; these metrics are not recommendation-precision or viewer-satisfaction claims. No results are used to tune models or to judge the seeded hybrid mode. The historical real-data rating-error snapshot remains unchanged; the [synthetic reference report](docs/synthetic-evaluation.json) is computed on the separate fictional fixture.
+
+Spreadsheet exports now neutralize formula-like text from locally supplied metadata, and recommendation requests validate integer limits and finite weights.
